@@ -28,6 +28,11 @@ CLI chess game built in C++17 with full rule validation, Zobrist repetition trac
 
 Chessy runs a complete two-player chess match in the terminal using square-to-square coordinates (such as `e2`, then `e4`) instead of standard algebraic notation. Selecting a piece prints its legal destinations with capturable squares highlighted in red. The engine validates pins, castling, en passant, and pawn promotion, tracks draws including threefold repetition and the 50/75-move rules, and lets you resume matches from `SavedGames.csv` or any Forsyth-Edwards Notation (FEN) string.
 
+## Demo
+
+https://github.com/user-attachments/assets/56ca9387-7b36-49fa-8bd1-1eef41922fe3
+
+
 ## Architecture and stack
 
 A single `game` loop drives terminal I/O and delegates position state, move legality, and draw detection to `board`. Piece instantiation goes through `piece_factory`, keeping board setup and FEN loading separate from individual piece subclasses.
