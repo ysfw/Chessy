@@ -1,66 +1,118 @@
-# Chessy ♟️
-A CLI-based chess game engine and interface written in C++. This project provides a complete chess-playing experience in the terminal, featuring full move validation, game state detection, and the ability to save and load positions using FEN strings.
+<div align="center">
 
-## Key Features
+<img src="assets/logo.svg" alt="Chessy logo" width="64" height="64" />
 
-- **Full Chess Logic:** All standard moves are implemented, including pawn promotion, en passant, and castling.
-- **Interactive Terminal Interface:** Play a full game from start to finish using the form Square to Square form (e.g., `e2`, `e4`) which I think is much easier for chess beginners to understand than the standard algebraic notation -Just the distination as input-
-- **Save & Load Games:** Games can be saved at any point and loaded later to resume play.
-- **FEN Support:** Start a game from any board position by providing a valid Forsyth-Edwards Notation (FEN) string.
+# Chessy
 
-### Engine & Rule Validation
-- **Legal Move Generation:** The engine accurately calculates all possible legal moves for any given piece, respecting pins and other complex board states.
-- **Game State Detection:** The game automatically detects and announces key states:
-  - Check & Checkmate
-  - Stalemate
-  - Draw by Insufficient Material
-  - Draw by Threefold Repetition (Using Zobrist Hashing)
-  - Draw by the 50/75-move rule
+**Terminal Chess Engine and Game**
 
+CLI chess game built in C++17 with full rule validation, Zobrist repetition tracking, FEN import/export, and CSV save persistence.
 
+<p>
+  <img src="https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&logo=cplusplus&logoColor=white" alt="C++17" />
+  <img src="https://img.shields.io/badge/Compiler-g%2B%2B-659AD2?style=flat-square&logo=gnu&logoColor=white" alt="g++" />
+  <img src="https://img.shields.io/badge/Build-Make-A42E2B?style=flat-square&logo=gnu&logoColor=white" alt="Make" />
+  <img src="https://img.shields.io/badge/Notation-FEN-4A5568?style=flat-square" alt="FEN" />
+</p>
 
-## Getting Started
-Follow these instructions to compile and run the project on your local machine.
+<p>
+  <a href="#architecture-and-stack">Architecture</a> ·
+  <a href="#rules-and-engine">Rules</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#gameplay">Gameplay</a> ·
+  <a href="#save-format-and-fen">Save format</a> ·
+  <a href="#screenshots">Screenshots</a>
+</p>
 
-### Prerequisites
-You will need a C++ compiler that supports C++17 or newer. The most common compiler is `g++`, which is part of the GCC toolchain.
+</div>
 
+Chessy runs a complete two-player chess match in the terminal using square-to-square coordinates (such as `e2`, then `e4`) instead of standard algebraic notation. Selecting a piece prints its legal destinations with capturable squares highlighted in red. The engine validates pins, castling, en passant, and pawn promotion, tracks draws including threefold repetition and the 50/75-move rules, and lets you resume matches from `SavedGames.csv` or any Forsyth-Edwards Notation (FEN) string.
 
-### Building from Source
-Clone the repository:
+## Architecture and stack
+
+A single `game` loop drives terminal I/O and delegates position state, move legality, and draw detection to `board`. Piece instantiation goes through `piece_factory`, keeping board setup and FEN loading separate from individual piece subclasses.
+
+| Component | Implementation |
+| :--- | :--- |
+| Language | C++17 (`-std=c++17 -Wall -Wextra`) |
+| Build system | GNU `make` with `g++`, producing the `chessy` executable |
+| Game loop | `src/game.h`, `src/game.cpp` (turn loop, input parsing, ANSI output, CSV saves) |
+| Board and rules | `src/board.h`, `src/board.cpp` (board state, attack checks, pins, draw rules, FEN) |
+| Pieces | `src/pieces/` (`piece` base class, `piece_factory`, and six piece implementations) |
+| Utilities | `src/helpers.h`, `src/helpers.cpp` (coordinate conversion, promotion prompt, FEN splitting) |
+| Persistence | `SavedGames.csv` (`DateTime,SaveName,FEN`) |
+
+<details>
+<summary>Repository layout</summary>
+
+```text
+Chessy/
+├── src/
+│   ├── main.cpp       Entry point and main menu loop
+│   ├── game.h/.cpp    Interactive CLI loop, saveGame(), and loadGame()
+│   ├── board.h/.cpp   8x8 board state, Zobrist hashing, draw detection, and buildFEN()
+│   ├── helpers.h/.cpp Coordinate conversions, promotion input, screen clear, FEN parser
+│   └── pieces/        piece base class, piece_factory, pawn, knight, bishop, rook, queen, king
+├── assets/
+│   └── logo.svg       SVG logo derived from the cover palette
+├── Makefile           Builds the chessy binary with g++ (-std=c++17 -Wall -Wextra)
+├── SavedGames.csv     Append-only CSV store for saved games
+└── Screenshots/       Terminal screenshots of gameplay and save loading
+```
+
+</details>
+
+## Rules and engine
+
+Every piece subclass implements move generation and movement logic against the `board` state:
+
+- Standard piece movement, pawn promotion prompts, en passant captures, and castling on both flanks.
+- Legal move filtering checks `AttackedBy` and `isPinned`, blocking moves that leave the active king in check.
+- Board rendering flips each turn (`printBoardW()` and `printBoardB()`), and capturable target squares print in red with ANSI escape codes (`\x1b[31m`).
+
+### Game state and draw detection
+
+The game loop evaluates end conditions automatically:
+
+| Condition | Handling |
+| :--- | :--- |
+| Checkmate | Announces the winning side and ends the match |
+| Stalemate | Ends in a draw when the side to move has no legal moves and is not in check |
+| Insufficient material | Ends in a draw automatically when neither side can force mate |
+| Threefold repetition | Ends in a draw when a 64-bit Zobrist position hash repeats three times |
+| 50-move rule | Prompts the player (`y/n`) to claim a draw |
+| 75-move rule | Ends in a draw automatically |
+
+Zobrist hashing in `board` stores random `uint64_t` keys for every piece, color, and square (`zobristTable[6][2][64]`), side to move (`WhiteTurnkey`), four castling rights (`castlingKeys[4]`), and eight en passant files (`enPassantFileKeys[8]`). Position counts live in `zobristHistory` (`unordered_map<uint64_t, int>`).
+
+## Quick start
+
+Prerequisites: `g++` with C++17 support and `make`.
 
 ```bash
 git clone https://github.com/ysfw/Chessy.git
+cd Chessy
+make
+./chessy
 ```
 
-Compile the source code:  
-Use the following command to compile all necessary files into a single executable named `chessy`:
+To remove compiled object files and the `chessy` binary:
 
 ```bash
-make
+make clean
 ```
 
-> Note: A `Makefile` is provided to simplify the build process. It automatically compiles all `.cpp` files in the main directory and the `pieces` folder.
-
-### Windows UTF-8 Note
-On Windows, you may need to set the console to UTF-8 to properly display Unicode characters (The chess pieces).  
-Run this command before executing the program:
+On Windows, switch the console code page to UTF-8 before running so Unicode chess pieces render correctly:
 
 ```bash
 chcp 65001
 ```
 
-Run the game:
+## Gameplay
 
-```bash
-./chessy
-```
+### Main menu
 
-## How to Play
-After launching the executable, you will be greeted with the main menu.
-
-### Main Menu
-```
+```text
 --- Chessy ---
 1. New Game
 2. Load from FEN
@@ -69,23 +121,30 @@ After launching the executable, you will be greeted with the main menu.
 Choose an option:
 ```
 
-- **New Game:** Starts a standard game of chess from the initial board setup.
-- **Load from FEN:** Prompts you to enter a FEN string to set up a custom board position.
-- **Load Saved Game:** Lists previously saved games and allows you to resume one.
+| Option | Action |
+| :--- | :--- |
+| `1` | Starts a standard game from the initial position |
+| `2` | Prompts for a FEN string and opens that position |
+| `3` | Lists entries from `SavedGames.csv` so you can resume one (or enter `0` to cancel) |
+| `4` | Exits the program |
 
-### Gameplay
-- **Selecting a Piece:** To make a move, first enter the coordinate of the piece you want to move (e.g., `e2`).
-- **Viewing Moves:** The game will display all legal moves for the selected piece. Capturable pieces are highlighted in red.
-- **Making a Move:** Enter the coordinate of the destination square (e.g., `e4`).
-- **Changing Selection:** If you want to select a different piece after viewing moves, simply type `back`.
+### In-game commands
 
-## Screenshots
-- Loading a saved game.
+| Input | Action |
+| :--- | :--- |
+| `<file><rank>` (for example, `e2`) | Selects the piece on that square and prints its legal moves (red for captures) |
+| `<file><rank>` (after selecting a piece) | Moves the selected piece to that destination square |
+| `back` | Clears the current selection so you can pick another piece |
+| `save` | Prompts for a save name and appends the current position to `SavedGames.csv` |
+| `exit` | Quits the current match |
 
+## Save format and FEN
 
-![Saved Games](Screenshots/savedGames.png)
+`game::saveGame()` appends rows to `SavedGames.csv` in the working directory using three comma-separated columns: `DateTime,SaveName,FEN`.
 
-- screenshots of a game in progress, showing the ASCII board and move prompts.
-![Game in Progress1](Screenshots/Game1.png)
-![Game in Progress2](Screenshots/Game2.png)
+```csv
+Fri Sep 19 17:51:17 2025,a,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
+Mon Sep 22 19:58:20 2025,Test,r3kq2/2R1P2p/4Qnp1/p2p4/Pp3PP1/1P6/8/B3K2R b Kq a3 0 1
+```
 
+`board::boardFromFEN()` parses a FEN string back into a `board*` for both option `2` and saved game loading. Invalid or malformed FEN strings print an error and return to the menu.
